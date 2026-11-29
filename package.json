@@ -1,0 +1,36 @@
+{
+  "name": "agy-codex-env-run",
+  "version": "0.1.0",
+  "description": "Parse, manage, and run Codex .codex/environments/*.toml actions in Google Antigravity — Sidecar Project Run UI, MCP tools, and /run skill",
+  "type": "module",
+  "license": "MIT",
+  "author": "Ayagikei",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Ayagikei/agy-codex-env-run.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Ayagikei/agy-codex-env-run/issues"
+  },
+  "homepage": "https://github.com/Ayagikei/agy-codex-env-run#readme",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "install:plugin": "node scripts/install.mjs",
+    "install:link": "node scripts/install.mjs --link",
+    "uninstall:plugin": "node scripts/uninstall.mjs"
+  },
+  "keywords": [
+    "antigravity",
+    "agy",
+    "antigravity-plugin",
+    "codex",
+    "environment",
+    "toml",
+    "project-runner",
+    "mcp",
+    "sidecar"
+  ]
+}

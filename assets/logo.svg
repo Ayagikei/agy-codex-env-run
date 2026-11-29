@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="20" y1="14" x2="108" y2="114" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1E293B" />
+      <stop offset="100%" stop-color="#0F172A" />
+    </linearGradient>
+    <linearGradient id="accent" x1="38" y1="38" x2="94" y2="90" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#34D399" />
+      <stop offset="100%" stop-color="#22D3EE" />
+    </linearGradient>
+  </defs>
+  <!-- 11% outer safe margin (14px on 128x128) for both light and dark host surfaces -->
+  <rect x="14" y="14" width="100" height="100" rx="24" fill="url(#bg)" stroke="#475569" stroke-width="2" />
+  <!-- Top window bar dots -->
+  <circle cx="32" cy="31" r="3" fill="#64748B" />
+  <circle cx="43" cy="31" r="3" fill="#64748B" />
+  <line x1="24" y1="42" x2="104" y2="42" stroke="#334155" stroke-width="1.5" />
+  <!-- Terminal chevron -->
+  <path d="M33 60L47 71L33 82" stroke="#E2E8F0" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" />
+  <line x1="53" y1="82" x2="67" y2="82" stroke="#94A3B8" stroke-width="5.5" stroke-linecap="round" />
+  <!-- Action play glyph -->
+  <path d="M76 56.5C76 54.6 78.1 53.4 79.7 54.4L97.2 65.4C98.7 66.3 98.7 68.7 97.2 69.6L79.7 80.6C78.1 81.6 76 80.4 76 78.5V56.5Z" fill="url(#accent)" />
+</svg>

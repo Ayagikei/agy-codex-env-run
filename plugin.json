@@ -1,0 +1,21 @@
+{
+  "name": "agy-codex-env-run",
+  "displayName": "Codex Env Run",
+  "version": "0.1.0",
+  "description": "Parse, manage, and run Codex project actions (.codex/environments/*.toml) in Antigravity with a live Project Run sidecar panel, MCP tools, and /run command.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "List and run an action from .codex/environments",
+    "Open the Project Run panel for this workspace",
+    "Validate or add a build action in environment.toml"
+  ],
+  "author": {
+    "name": "Ayagikei",
+    "url": "https://github.com/Ayagikei"
+  },
+  "homepage": "https://github.com/Ayagikei/agy-codex-env-run#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Ayagikei/agy-codex-env-run.git"
+  }
+}

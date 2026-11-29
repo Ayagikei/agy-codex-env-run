@@ -1,0 +1,23 @@
+{
+  "command": "node",
+  "args": [
+    "main.mjs"
+  ],
+  "env": {
+    "NODE_USE_ENV_PROXY": "0"
+  },
+  "restart_policy": "always",
+  "display_name": "Project Run",
+  "description": "Live runner panel for Codex project environment actions (.codex/environments/*.toml) with streaming output, process-group stop, and chat failure handoff.",
+  "has_web_ui": true,
+  "ui_config": {
+    "display_name": "Project Run",
+    "views": [
+      {
+        "path": "/",
+        "entrypoint": "SIDECAR_UI_ENTRYPOINT_AUX_PANE",
+        "title": "Project Run"
+      }
+    ]
+  }
+}
