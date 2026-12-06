@@ -1,6 +1,6 @@
 {
   "name": "agy-codex-env-run",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Parse, manage, and run Codex .codex/environments/*.toml actions in Google Antigravity — Sidecar Project Run UI, MCP tools, and /run skill",
   "type": "module",
   "license": "MIT",

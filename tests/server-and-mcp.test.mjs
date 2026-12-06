@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createInterface } from 'node:readline';
-import { spawn, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -146,6 +146,57 @@ test('conversationId metadata fallback resolves workspaces and caches lookup',as
   const second=await post('/api/status',{conversationId:'b156b01b-dd48-40ed-9b03-c32d731f5fb7',workspaceUris:[]});
   assert.equal(second.status,200);
   assert.equal(metaCalls,1,'second call within TTL should hit cache');
+});
+
+test('refresh finds a new worktree; HTTP and MCP run there without modifying inherited config', async t => {
+  let lookups = 0;
+  const { cwd, env, url, token, post, stateDir } = await fixture(t, {agentApiExec:async () => {
+    lookups++;
+    return {response:{conversationMetadata:{metadata:{workspaceUris:[cwd]}}}};
+  }});
+  const git = (...args) => execFileSync('git',['-C',cwd,...args],{stdio:'pipe'});
+  git('init','-b','main');
+  git('-c','user.name=Fixture','-c','user.email=test@example.invalid','-c','commit.gpgsign=false','commit','--allow-empty','-m','fixture');
+  const linked = join(cwd,'.worktrees','feat'), name = '工作目录';
+  const source = renderActionBlock({name,command:win?'cd':'pwd -P'});
+  const mainFile = join(cwd,'.codex','environments','environment.toml');
+  writeEnvironmentFile(mainFile,source);
+  const sync = () => post('/api/sync',{conversationId:'test-conversation'});
+  assert.equal((await sync()).body.workspaces[0].worktrees.length,1);
+  git('worktree','add','-b','feat',linked);
+  const refreshed = (await sync()).body;
+  assert.equal(lookups,2);
+  assert.deepEqual(refreshed.workspaces[0].worktrees.map(w=>w.cwd),[cwd,linked]);
+  const selection = {workspaceUris:[cwd],selectedCwd:linked};
+  const state = (await post('/api/status',selection)).body;
+  const started = await post('/api/run',{...state.actions[0],...selection});
+  assert.equal(started.body.run.cwd,linked);
+  let last = started.body.run;
+  for(let i=0;i<100 && last.status==='running';i++) {
+    await wait(25); last=(await post('/api/status',selection)).body.run;
+  }
+  assert.equal(last.output.trim(),linked);
+  const {call} = mcp(t,env);
+  const manage=(operation,extra={})=>call('manage_env_action',{cwd:linked,operation,...extra});
+  assert.deepEqual((await manage('list_worktrees')).structuredContent.worktrees.map(w=>w.path),[linked,cwd]);
+  for (const operation of ['list','validate']) assert.match((await manage(operation)).content[0].text,/Inherited from/);
+  const ran=await call('run_env_action',{cwd:linked,action:name});
+  assert.equal(ran.structuredContent.output.trim(),linked);
+  for(const operation of ['update','remove']) assert.ok((await manage(operation,{name,command:'echo wrong'})).isError);
+  const getSettings=()=>fetch(url+'/api/settings',{headers:{'X-Sidecar-Token':token}}).then(r=>r.json());
+  assert.equal((await fetch(url+'/api/settings')).status,401);
+  assert.equal((await fetch(url+'/api/settings/reset',{method:'POST'})).status,401);
+  const initial=await getSettings();
+  assert.equal(initial.settings.language,'auto'); assert.equal(initial.meta.settingsFile,join(stateDir,'settings.json'));
+  assert.ok(initial.meta.terminals.options.includes('auto'));
+  const changed=await post('/api/settings',{language:'zh',inheritMainEnvConfig:false});
+  assert.equal(changed.body.settings.language,'zh');
+  assert.deepEqual((await getSettings()).settings,changed.body.settings);
+  assert.deepEqual((await manage('list')).structuredContent.actions,[]);
+  assert.deepEqual((await post('/api/status',selection)).body.actions,[]);
+  assert.deepEqual((await post('/api/settings/reset',{})).body.settings,initial.defaults);
+  assert.equal((await manage('add',{name:'local',command:'echo own'})).structuredContent.file,join(linked,'.codex','environments','environment.toml'));
+  assert.equal(readFileSync(mainFile,'utf8'),source+'\n');
 });
 
 test('direct sidecar entrypoint advertises its real port and removes bridge on SIGTERM',{skip:win,timeout:6000},async()=>{

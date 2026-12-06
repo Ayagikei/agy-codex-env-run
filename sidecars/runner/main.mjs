@@ -9,7 +9,9 @@ import { renderAppHtml } from '../../lib/ui-html.mjs';
 import { RunnerManager } from '../../lib/runner-manager.mjs';
 import { getSharedStateDir, writeBridgeInfo, removeBridgeInfo } from '../../lib/bridge.mjs';
 
-const version='0.1.0';
+import { loadSettings, saveSettings, resetSettings, DEFAULT_SETTINGS, detectAvailableTerminals } from '../../lib/settings.mjs';
+
+const { version } = JSON.parse(readFileSync(new URL('../../plugin.json', import.meta.url), 'utf8'));
 const shim=`(() => {
  const query = new URLSearchParams(location.search);
  const api = (url, opts={}) => { const headers=new Headers(opts.headers); headers.set('X-Sidecar-Token',query.get('token') || ''); headers.set('Content-Type','application/json'); return fetch(url,{...opts,headers}); };
@@ -44,6 +46,7 @@ async function callAgent(method,data,exec) {
 }
 export async function createRunnerSidecarServer({port=0,token='',stateDir=getSharedStateDir(),runnerManager=new RunnerManager({stateDir}),agentApiExec=agentExec}={}) {
   const bridgeToken=randomBytes(24).toString('hex'), env={AGY_CODEX_ENV_RUN_STATE_DIR:stateDir};
+  const bridgeBuf=Buffer.from(bridgeToken);
   const secrets=[token,bridgeToken].filter(Boolean).map(s=>Buffer.from(s));
   const clients=new Set(), convWorkspaceCache=new Map();
   async function resolveConversationWorkspaces(conversationId) {
@@ -72,12 +75,17 @@ export async function createRunnerSidecarServer({port=0,token='',stateDir=getSha
     try {
       const url=new URL(req.url,'http://127.0.0.1'); path=url.pathname;
       if((req.method==='GET' || req.method==='HEAD') && (path==='/' || path==='/preload.js')) {
-        const payload=Buffer.from(path==='/'?renderAppHtml({version}):preload());
+        const payload=Buffer.from(path==='/'?renderAppHtml({version,initialSettings:loadSettings(env)}):preload());
         res.writeHead(200,{'Content-Type':path==='/'?'text/html; charset=utf-8':'text/javascript; charset=utf-8','Content-Length':payload.length,'Cache-Control':'no-store'});
         return res.end(req.method==='HEAD'?undefined:payload);
       }
-      const supplied=Buffer.from(req.headers['x-sidecar-token'] || url.searchParams.get('token') || '');
+      const settingsRoute = path === '/api/settings' || path === '/api/settings/reset';
+      const supplied=Buffer.from(req.headers['x-sidecar-token'] || (!settingsRoute && url.searchParams.get('token')) || '');
+      const isBridge = supplied.length === bridgeBuf.length && timingSafeEqual(bridgeBuf, supplied);
       if(token && !secrets.some(s=>s.length===supplied.length && timingSafeEqual(s,supplied))) return json(401,{error:'unauthorized'});
+      const settingsResponse = settings => json(200, { settings, defaults: DEFAULT_SETTINGS,
+        meta: { version, stateDir, settingsFile: join(stateDir, 'settings.json'), terminals: detectAvailableTerminals() } });
+      if(req.method==='GET' && path==='/api/settings') return settingsResponse(loadSettings(env));
       if(req.method==='GET' && path==='/api/health') return json(200,{ok:true,pid:process.pid,version});
       if(req.method==='GET' && path==='/api/events') {
         res.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-cache',Connection:'keep-alive'});
@@ -87,6 +95,9 @@ export async function createRunnerSidecarServer({port=0,token='',stateDir=getSha
       const chunks=[]; for await(const chunk of req) chunks.push(chunk);
       body=JSON.parse(Buffer.concat(chunks).toString() || '{}');
       if(!body || typeof body!=='object' || Array.isArray(body)) throw new Error('Expected JSON object');
+      if(path==='/api/settings') return settingsResponse(saveSettings(body, env));
+      if(path==='/api/settings/reset') return settingsResponse(resetSettings(env));
+      if(path==='/api/sync' && body.conversationId) convWorkspaceCache.delete(body.conversationId);
       let workspaceUris=Array.isArray(body.workspaceUris) && body.workspaceUris.length ? body.workspaceUris : (body.cwd?[body.cwd]:[]);
       if(!workspaceUris.length && body.conversationId && (path==='/api/sync' || path==='/api/status' || path==='/api/run' || path==='/api/open-terminal')) {
         workspaceUris=await resolveConversationWorkspaces(body.conversationId);
@@ -95,7 +106,7 @@ export async function createRunnerSidecarServer({port=0,token='',stateDir=getSha
       switch(path) {
         case '/api/sync': case '/api/status': return json(200,runnerManager.getState({...options,rescan:path==='/api/sync'}));
         case '/api/run': case '/api/open-terminal': {
-          if(!body.id && !(req.headers['x-bridge-client']==='mcp' && body.name && body.cwd)) throw new Error('Action id is required.');
+          if(!body.id && !(isBridge && req.headers['x-bridge-client']==='mcp' && body.name && body.cwd)) throw new Error('Action id is required.');
           return json(200,path==='/api/run'?runnerManager.startRun(options).state:{ok:true,...await runnerManager.openInTerminal(options)});
         }
         case '/api/stop': return json(200,runnerManager.stopRun(options));

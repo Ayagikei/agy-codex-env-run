@@ -16,7 +16,7 @@ test('stream progress, exit status, environment, NUL/CR normalization and bounde
   assert.ok(updates.length>=2); assert.equal(updates[0],'progress'); assert.deepEqual(r,{output:'gress\ndone',code:7,killed:false}); assert.equal(formatDuration(72000),'1m 12s');
 });
 test('exit releases inherited silent pipes, without cutting off active late output',{skip:win},async()=>{
-  const r=await execStreaming(`(sleep .03; echo first; sleep .06; echo second; sleep .4; echo late) &`,tmpdir());
+  const r=await execStreaming(`(echo first; sleep .08; echo second; sleep .5; echo late) &`,tmpdir(),{exitStdioGraceMs:250});
   assert.equal(r.output,'first\nsecond\n');
 });
 test('fresh resolution prevents tampered UI runs and terminal launches; names are display data',async t=>{

@@ -11,12 +11,14 @@
 
 - **原生右侧图形运行面板（`Project Run` Sidecar Aux Pane）**
   - 通过官方 `sidecar_sdk` 自动监听当前会话工作区切换（`workspace-change`）与深浅色主题变量（`theme-change`），支持多工作区标签切换。
+  - **可搜索的 Git Worktree 工作树切换与扫描**：自动扫描同仓 `git worktree list`（新拉取的工作树优先置顶），支持按分支名、目录名或路径实时搜索与键盘上下键切换主仓与任意子工作树；当子工作树没有独立 `.codex/environments/*.toml` 时自动继承主仓配置，并严格在**所选工作树目录**内执行命令。
+  - **独立设置页面**：点击面板右上角齿轮即可进入设置页，支持持久化切换界面语言（默认 `跟随系统` 自动匹配浏览器语言，也可手动固定为 `English` 或 `简体中文`）、工作树自动发现与主仓配置继承、外部终端偏好（`Auto` / `Ghostty` / `iTerm` / `Terminal`）、输出缓冲上限、自动滚动与命令详情默认展开等选项。
   - 提供动作选择器、可折叠命令与来源文件查看、实时流式输出、等宽计时器以及整组进程树终止（`-pid` 先 `SIGTERM`，超时升级 `SIGKILL`）。
   - **外部终端一键拉起**：针对需要交互式 `stdin` 输入或重启宿主客户端的脚本，可一键拉起 `Ghostty`、`iTerm` 或系统终端执行。
   - **失败一键发回对话**：动作非零退出时，面板底部提供**“发送报错到当前对话”**按钮，点击后才将命令、退出码和尾部日志发给当前会话排查，平时零 Token 消耗。
 - **MCP 工具集（`agy-codex-env-run_runner`）**
   - `run_env_action`、`status_env_action`、`stop_env_action`：支持前台等待完成或 `background: true` 后台运行；当 Sidecar 面板在线时自动通过本地回环桥接共享运行态（Agent 启动的任务在右侧面板实时可见并可手动停止），Sidecar 未开启时自动降级为独立运行。
-  - `manage_env_action`：支持 `list`、`validate`、`add`、`update`、`remove` 五种操作，采用块级精确重写，完整保留文件中原有的注释、空行与顺序。
+  - `manage_env_action`：支持 `list`、`list_worktrees`、`validate`、`add`、`update`、`remove` 六种操作，采用块级精确重写，完整保留文件中原有的注释、空行与顺序。
 - **`/run` 斜杠命令（Skill）**
   - 在对话中输入 `/run` 或 `/run 模拟器`，引导 Agent 直接复用项目已有运行脚本或打开 `[Project Run](sidecar://agy-codex-env-run/runner/)` 面板。
 - **维持 1x 标准额度**

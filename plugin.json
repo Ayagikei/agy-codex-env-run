@@ -1,7 +1,7 @@
 {
   "name": "agy-codex-env-run",
   "displayName": "Codex Env Run",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Parse, manage, and run Codex project actions (.codex/environments/*.toml) in Antigravity with a live Project Run sidecar panel, MCP tools, and /run command.",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [

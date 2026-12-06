@@ -12,7 +12,8 @@ Use this skill to execute or maintain project-local actions stored in `.codex/en
 Always pass the workspace directory path explicitly as `cwd` (because global plugin MCP servers do not run inside the project working directory).
 
 1. **`manage_env_action`** — Inspect or edit `.codex/environments/*.toml` safely without clobbering comments or unrelated blocks:
-   - `operation: "list"` (`cwd`): List every discovered `[[actions]]` entry, its source `.toml` file, icon, and shell command.
+   - `operation: "list"` (`cwd`): List every discovered `[[actions]]` entry, its source `.toml` file, icon, and shell command (inherits main worktree config when a linked git worktree has none of its own).
+   - `operation: "list_worktrees"` (`cwd`): List all Git worktrees for the repository (branch, path, `isMain`, config source, action count) so you can target a specific worktree cleanly.
    - `operation: "validate"` (`cwd`): Statically check syntax, required fields, intra-file/cross-file duplicate names, and known icons (`run`, `test`, `debug`, `build`, `deploy`, `start`, `stop`, `reset`, `e2e`). Never executes commands.
    - `operation: "add"` (`cwd`, `name`, `command`, optional `icon`, optional `file`): Append a new `[[actions]]` block (initializes `.codex/environments/environment.toml` automatically if missing).
    - `operation: "update"` (`cwd`, `name`, `command`, optional `icon`, optional `file`): Block-precise update by action name (case-insensitive).

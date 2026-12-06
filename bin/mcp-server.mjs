@@ -3,10 +3,15 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { RunnerManager } from '../lib/runner-manager.mjs';
 import { formatDuration } from '../lib/exec-streaming.mjs';
-import { callSidecarBridge, readLiveBridgeInfo } from '../lib/bridge.mjs';
-import { addActionToToml, collectActions, escapeTomlString, findEnvironmentsDir, normalizeWorkspacePath, removeActionFromToml, resolveEnvFile, updateActionInToml, validateEnvironmentDir, validateEnvironmentToml, writeEnvironmentFile } from '../lib/parser.mjs';
+import { callSidecarBridge, getSharedStateDir, readLiveBridgeInfo } from '../lib/bridge.mjs';
+import { addActionToToml, collectActions, discoverWorkspaces, escapeTomlString, findEnvironmentsDir, normalizeWorkspacePath, removeActionFromToml, resolveEnvFile, updateActionInToml, validateEnvironmentToml, writeEnvironmentFile } from '../lib/parser.mjs';
+import { loadSettings } from '../lib/settings.mjs';
+import { findGitWorktreeRoot } from '../lib/worktrees.mjs';
 
-const local=new RunnerManager(), requests=new Map();
+// Copy installs ship plugin.json rather than the npm manifest.
+const pkg = new URL('../package.json', import.meta.url);
+const { version } = JSON.parse(readFileSync(existsSync(pkg) ? pkg : new URL('../plugin.json', import.meta.url), 'utf8'));
+const local=new RunnerManager({stateDir:getSharedStateDir()}), requests=new Map();
 const string={type:'string'}, bool={type:'boolean'};
 function tool(name,description,properties,required) {
   return {name,description,inputSchema:{type:'object',properties:{cwd:{type:'string',description:'Workspace or subdirectory path'},...properties},required:['cwd',...required]}};
@@ -15,19 +20,32 @@ const tools=[
   tool('run_env_action','Run a named workspace action; optionally return immediately or launch a terminal.',{action:string,background:{...bool,default:false},openInTerminal:{...bool,default:false},timeoutSeconds:{type:'number',minimum:0,default:600}},['action']),
   tool('status_env_action','Inspect live or last output for the workspace.',{},[]),
   tool('stop_env_action','Stop an active action and its child processes.',{runId:string},[]),
-  tool('manage_env_action','List, validate or edit Codex environment actions.',{operation:{enum:['list','validate','add','update','remove']},name:string,command:string,icon:string,file:string},['operation'])
+  tool('manage_env_action','List, validate or edit Codex environment actions.',{operation:{enum:['list_worktrees','list','validate','add','update','remove']},name:string,command:string,icon:string,file:string},['operation'])
 ];
 function result(text,structuredContent={},isError=false) {
   return {content:[{type:'text',text}],structuredContent,isError};
 }
 function manage({cwd,operation,name,command,icon,file}) {
-  const dir=findEnvironmentsDir(cwd) ?? join(cwd,'.codex','environments');
-  const actions=collectActions(dir);
-  if(operation==='list') return result(actions.map(a=>`${a.name}: ${a.command}`).join('\n') || 'No actions.',{actions});
-  if(operation==='validate') {
-    const issues=validateEnvironmentDir(dir);
-    return result(issues.map(i=>`${i.file}:${i.line ?? ''} ${i.level}: ${i.message}`).join('\n') || 'No validation issues.',{issues},issues.some(i=>i.level==='error'));
+  if (['list_worktrees', 'list', 'validate'].includes(operation)) {
+    const scan = discoverWorkspaces([cwd], { ...loadSettings(), discoverWorktrees: operation === 'list_worktrees' });
+    const group = scan.workspaces[0];
+    if (operation === 'list_worktrees') {
+      const worktrees = findGitWorktreeRoot(cwd) ? group.worktrees.map(w => ({ ...w, path: w.cwd })) : [];
+      return result(worktrees.map(w => `${w.path} [${w.branch ?? 'detached'}${w.isMain ? ', main' : ''}] ${w.configSource}, ${w.actionCount} actions`).join('\n') || 'No Git worktrees.', { worktrees });
+    }
+    const meta = scan.worktreeMetaByCwd.get(group.cwd);
+    const source = { configSource: meta.configSource, inheritedFrom: meta.inheritedFrom };
+    const prefix = meta.inheritedFrom ? `Inherited from ${meta.inheritedFrom}\n` : '';
+    if (operation === 'list') {
+      const actions = scan.actionsByCwd.get(meta.cwd);
+      return result(prefix + (actions.map(a => `${a.name}: ${a.command}`).join('\n') || 'No actions.'), { actions, ...source });
+    }
+    const issues = scan.issuesByCwd.get(meta.cwd);
+    return result(prefix + (issues.map(i=>`${i.file}:${i.line ?? ''} ${i.level}: ${i.message}`).join('\n') || 'No validation issues.'),{issues,...source},issues.some(i=>i.level==='error'));
   }
+  const root = findGitWorktreeRoot(cwd);
+  const dir = findEnvironmentsDir(cwd, { stopAtGitRoot: Boolean(root) }) ?? join(root ?? cwd, '.codex', 'environments');
+  const actions = collectActions(dir);
   if(!name?.trim()) throw new Error('Action name is required.');
   const match=actions.find(a=>a.name.toLowerCase()===name.toLowerCase());
   const adding=operation==='add';
@@ -57,7 +75,7 @@ async function call(name,args,signal) {
   const cwd=normalizeWorkspacePath(args.cwd);
   if(!cwd || !statSync(cwd,{throwIfNoEntry:false})?.isDirectory()) throw new Error('cwd must be an existing directory.');
   if(name==='manage_env_action') return manage({...args,cwd});
-  const bridge=await readLiveBridgeInfo(), options={cwd,workspaceUris:[cwd],name:args.action};
+  const bridge=await readLiveBridgeInfo(), options={cwd,selectedCwd:findGitWorktreeRoot(cwd) ?? cwd,workspaceUris:[cwd],name:args.action};
   signal.throwIfAborted();
   const remote=(path,data=options)=>callSidecarBridge('/api/'+path,data,undefined,bridge);
   const status=async()=>bridge?(await remote('status')).run:local.getState(options).run;
@@ -122,7 +140,7 @@ async function dispatch(text,framed) {
   try {
     let value;
     switch(method) {
-      case 'initialize': value={protocolVersion:['2024-11-05','2025-03-26'].includes(params.protocolVersion)?params.protocolVersion:'2025-03-26',capabilities:{tools:{}},serverInfo:{name:'agy-codex-env-run',version:'0.1.0'}}; break;
+      case 'initialize': value={protocolVersion:['2024-11-05','2025-03-26'].includes(params.protocolVersion)?params.protocolVersion:'2025-03-26',capabilities:{tools:{}},serverInfo:{name:'agy-codex-env-run',version}}; break;
       case 'ping': value={}; break;
       case 'tools/list': value={tools}; break;
       case 'tools/call':

@@ -52,7 +52,7 @@ test('workspace scan resolves URIs, missing env dirs, validation and determinist
   p.writeEnvironmentFile(join(dir,'b.toml'),`[[actions]]\nname='x'\ncommand='second'\n[[actions]]\nname='x'\n[[actions]]\ncommand='''`);
   const s=p.discoverWorkspaces([pathToFileURL(sub).href,cwd,empty,join(root,'missing')]);
   assert.deepEqual(s.workspaces.map(w=>[w.cwd,w.hasEnvDir,w.actionCount]),[[cwd,true,1],[empty,false,0]]);
-  assert.deepEqual(s.actionsByCwd.get(cwd)[0],{id:JSON.stringify([file,'X']),name:'X',command:'first',icon:'unknown',cwd,workspaceName:'project',envDir:dir,file});
+  assert.deepEqual(s.actionsByCwd.get(cwd)[0],{id:JSON.stringify([file,'X']),name:'X',command:'first',icon:'unknown',cwd,workspaceName:'project',envDir:dir,file,branch:null,configSource:'own',inheritedFrom:null});
   const issues=s.issuesByCwd.get(cwd); assert.ok(issues.every(i=>i.file));
   for(const fragment of ['unknown icon','across files','first defined','unterminated','required field: command','required field: name']) assert.ok(issues.some(i=>i.message.includes(fragment)),fragment);
   assert.deepEqual(s.issuesByCwd.get(empty),[]); assert.ok(readFileSync(file,'utf8').endsWith('\n'));

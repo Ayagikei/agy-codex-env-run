@@ -11,12 +11,14 @@ Reuse the same `.codex/environments/*.toml` configuration across **OpenAI Codex*
 
 - **Native Project Run Sidecar Panel (`SIDECAR_UI_ENTRYPOINT_AUX_PANE`)**
   - Automatically tracks active workspace folders via `sidecar_sdk` (`workspace-change`) and adapts to light/dark themes (`theme-change`).
+  - **Searchable Git Worktree Switcher & Live Rescan**: Automatically enumerates `git worktree list` for the active repository with instant branch/path search & keyboard navigation so you can switch between the main repo and any linked worktree (newest worktrees surface first), inherit main `.codex/environments/*.toml` when a linked worktree has none, and always execute inside the selected worktree's own directory.
+  - **Dedicated Settings Page**: Persisted preferences (`settings.json`) for UI language (`Auto` following browser/system locale by default, or pinned to `English` / `简体中文`), Git worktree discovery & config inheritance, preferred external terminal (`Auto` / `Ghostty` / `iTerm` / `Terminal`), console buffer limit, auto-scroll, and default command inspector state.
   - Action selector, collapsible command & source `.toml` inspector, live streaming output with `tabular-nums` elapsed timer, and process-group termination (`-pid` `SIGTERM` -> `SIGKILL`).
   - **External Terminal Launch**: One-click launch in `Ghostty`, `iTerm`, or `Terminal` for interactive TTY scripts or host-restarting workflows.
   - **One-Click Chat Handoff**: When an action exits non-zero, click **Send failure to chat** to send the command, exit code, and output tail straight to the active Antigravity conversation (consumes zero tokens until clicked).
 - **MCP Tools (`agy-codex-env-run_runner`)**
   - `run_env_action`, `status_env_action`, `stop_env_action`: Foreground or background execution synced with the Sidecar UI panel over a local authenticated loopback bridge (with automatic standalone fallback when the Sidecar is disabled).
-  - `manage_env_action`: `list`, `validate`, `add`, `update`, and `remove` actions with lossless block-level TOML editing that leaves comments and surrounding formatting intact.
+  - `manage_env_action`: `list`, `list_worktrees`, `validate`, `add`, `update`, and `remove` actions with lossless block-level TOML editing that leaves comments and surrounding formatting intact.
 - **`/run` Slash Command Skill**
   - Invoke `/run <action>` in chat to execute or maintain workspace actions without re-explaining build scripts.
 - **Standard 1x Quota Footprint**
