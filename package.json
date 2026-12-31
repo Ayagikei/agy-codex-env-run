@@ -3,7 +3,7 @@
   "version": "0.2.0",
   "description": "Parse, manage, and run Codex .codex/environments/*.toml actions in Google Antigravity — Sidecar Project Run UI, MCP tools, and /run skill",
   "type": "module",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "author": "Ayagikei",
   "repository": {
     "type": "git",
